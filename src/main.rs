@@ -97,7 +97,8 @@ fn run() -> Result<bool, String> {
     .map_err(|e| e.to_string())?;
     if format == "html" {
         // Escaping '<' keeps arbitrary messages inside the inert JSON script.
-        data = include_str!("report.html").replace("__REVIEW_DATA__", &data.replace('<', "\\u003c"));
+        data =
+            include_str!("report.html").replace("__REVIEW_DATA__", &data.replace('<', "\\u003c"));
     } else {
         data.push('\n');
     }

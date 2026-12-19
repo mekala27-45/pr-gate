@@ -144,18 +144,26 @@ fn html_keeps_scanner_text_inert() {
         "Pin the checkout action",
         "</script><script>alert(1)</script>",
     );
-    let out = run(&[BASE,"-","--format","html"],head.as_bytes(),1);
+    let out = run(&[BASE, "-", "--format", "html"], head.as_bytes(), 1);
     let page = String::from_utf8(out.stdout).unwrap();
     assert!(!page.contains("<script>alert(1)"));
-    let payload = page.split_once("id=\"data\">").unwrap().1.split_once("</script>").unwrap().0;
+    let payload = page
+        .split_once("id=\"data\">")
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
     let data: Value = serde_json::from_str(payload).unwrap();
-    assert!(data.to_string().contains("</script><script>alert(1)</script>"));
+    assert!(data
+        .to_string()
+        .contains("</script><script>alert(1)</script>"));
 }
 
 #[test]
 fn version_and_help_work_without_files() {
-    for flag in ["--help","--version"] {
-        let out = run(&[flag],&[],0);
+    for flag in ["--help", "--version"] {
+        let out = run(&[flag], &[], 0);
         assert!(String::from_utf8(out.stdout).unwrap().contains("pr-gate"));
     }
 }

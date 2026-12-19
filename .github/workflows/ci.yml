@@ -21,12 +21,7 @@ jobs:
           persist-credentials: false
       - name: Install Rust components
         run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
-      - name: Inspect Rust formatting
-        run: |
-          cargo fmt --all
-          echo BEGIN_FORMAT
-          git diff --no-color -- '*.rs'
-          echo END_FORMAT
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets
       - run: cargo build --locked --release --bin pr-gate --example throughput
@@ -41,16 +36,48 @@ jobs:
         run: python3 verification/oracle.py target/release/pr-gate
       - name: Exercise the standalone review in Chrome
         run: '"$RUNNER_TEMP/verify/bin/python" verification/report.py target/release/pr-gate reports'
-      - name: Capture the sample reports
-        run: |
-          echo BEGIN_PREVIEW
-          base64 -w 1500 reports/preview.png
-          echo END_PREVIEW
-          echo BEGIN_REPORT
-          cat reports/review.json
-          echo END_REPORT
-          echo BEGIN_SARIF
-          cat reports/blockers.sarif
-          echo END_SARIF
       - name: Compare real Ruff output from two temporary revisions
         run: '"$RUNNER_TEMP/verify/bin/python" verification/ruff_check.py target/release/pr-gate'
+      - name: Save the example and interactive report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-review
+          path: reports/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Test the CLI with Windows PowerShell
+        shell: powershell
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
+          if ($LASTEXITCODE -ne 0) { throw 'Toolchain installation failed' }
+          cargo test --locked --all-targets
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          cargo build --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $exe = '.\target\debug\pr-gate.exe'
+          & $exe examples/base.sarif examples/head.sarif --config examples/policy.json --out review.json
+          if ($LASTEXITCODE -ne 1) { throw 'Expected the candidate to block' }
+          $expected = Get-Content -LiteralPath review.json -Raw
+          $review = $expected | ConvertFrom-Json
+          if ($review.passed -or $review.summary.blockers -ne 3) { throw 'Wrong review' }
+          foreach ($bom in @($true, $false)) {
+            $OutputEncoding = [System.Text.UTF8Encoding]::new($bom)
+            $out = "piped-$bom.json"
+            Get-Content -LiteralPath examples/head.sarif -Encoding UTF8 | & $exe examples/base.sarif - --config examples/policy.json --out $out
+            if ($LASTEXITCODE -ne 1) { throw 'Expected a block from stdin' }
+            if ((Get-Content -LiteralPath $out -Raw) -cne $expected) { throw 'Piped results differ' }
+          }
+          & $exe examples/base.sarif examples/base.sarif --format sarif --out clean.sarif
+          if ($LASTEXITCODE -ne 0) { throw 'Expected unchanged baseline to pass' }
+          & $exe examples/base.sarif examples/policy.json
+          if ($LASTEXITCODE -ne 2) { throw 'Invalid SARIF should exit 2' }
+          Write-Output "PowerShell $($PSVersionTable.PSVersion) verified both stream encodings and all exit codes"
+          exit 0
