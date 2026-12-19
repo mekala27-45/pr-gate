@@ -1,0 +1,210 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "PipelineLint",
+          "version": "1.0.0",
+          "rules": [
+            {
+              "id": "pin-action"
+            },
+            {
+              "id": "limit-permissions"
+            },
+            {
+              "id": "set-timeout"
+            },
+            {
+              "id": "pin-image"
+            },
+            {
+              "id": "set-owner"
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "limit-permissions",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "Restrict the workflow token to the permissions this job uses."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/release.yml"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1a04bd202c581101:1"
+          }
+        },
+        {
+          "ruleId": "pin-image",
+          "ruleIndex": 3,
+          "level": "warning",
+          "message": {
+            "text": "Pin the base image to a digest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/Dockerfile"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1a04bd202c581103:1"
+          }
+        },
+        {
+          "ruleId": "set-owner",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Set an owner for this deployment."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/labels.yml"
+                },
+                "region": {
+                  "startLine": 15,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1a04bd202c581104:1"
+          }
+        }
+      ]
+    },
+    {
+      "tool": {
+        "driver": {
+          "name": "PackageAudit",
+          "version": "1.0.0",
+          "rules": [
+            {
+              "id": "commit-lockfile"
+            },
+            {
+              "id": "registry-policy"
+            },
+            {
+              "id": "approved-license"
+            },
+            {
+              "id": "package-source"
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "commit-lockfile",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Commit the lockfile alongside the dependency change."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "apps/cart/package.json"
+                },
+                "region": {
+                  "startLine": 5,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2a04bd202c581100:1"
+          }
+        },
+        {
+          "ruleId": "registry-policy",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "Use the team registry for internal packages."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "packages/core/.npmrc"
+                },
+                "region": {
+                  "startLine": 11,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2a04bd202c581101:1"
+          }
+        },
+        {
+          "ruleId": "approved-license",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "Confirm the dependency license before release."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "apps/legacy/package.json"
+                },
+                "region": {
+                  "startLine": 16,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2a04bd202c581102:1"
+          }
+        }
+      ]
+    }
+  ]
+}

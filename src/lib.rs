@@ -1,6 +1,8 @@
 //! Compare two complete SARIF snapshots without reading the referenced source files.
 
 mod input;
+mod sarif;
+pub use sarif::to_sarif;
 mod uri;
 
 use serde::{Deserialize, Serialize};

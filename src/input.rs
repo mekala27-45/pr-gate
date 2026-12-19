@@ -161,9 +161,20 @@ impl ResultRow {
         if !valid_name(&id) || self.message.text.trim().is_empty() {
             return Err("missing rule ID or message text".into());
         }
-        let location = self.locations.into_iter().next().ok_or("missing primary location")?;
-        let Physical { artifact_location: file, region } = location.physical_location;
-        if file.uri_base_id.as_deref().is_some_and(|id| id != "%SRCROOT%") {
+        let location = self
+            .locations
+            .into_iter()
+            .next()
+            .ok_or("missing primary location")?;
+        let Physical {
+            artifact_location: file,
+            region,
+        } = location.physical_location;
+        if file
+            .uri_base_id
+            .as_deref()
+            .is_some_and(|id| id != "%SRCROOT%")
+        {
             return Err("unsupported uriBaseId".into());
         }
         let path = uri::path(&file.uri)?;
@@ -178,9 +189,25 @@ impl ResultRow {
             Some(_) => return Err("invalid primaryLocationLineHash".into()),
             None => Anchor::Exact(line, column, message.clone()),
         };
-        let level = self.level.or_else(|| rules.get(id.as_str()).copied()).unwrap_or_default();
-        let key = Key { tool: tool.name.clone(), rule_id: id, path, anchor };
-        Ok((key, Finding { level, line, column, message }))
+        let level = self
+            .level
+            .or_else(|| rules.get(id.as_str()).copied())
+            .unwrap_or_default();
+        let key = Key {
+            tool: tool.name.clone(),
+            rule_id: id,
+            path,
+            anchor,
+        };
+        Ok((
+            key,
+            Finding {
+                level,
+                line,
+                column,
+                message,
+            },
+        ))
     }
 }
 
@@ -219,17 +246,21 @@ impl Snapshot {
         let mut rules = BTreeMap::new();
         for rule in &driver.rules {
             if !valid_name(&rule.id)
-                || rules.insert(rule.id.as_str(), rule.default_configuration.level).is_some()
+                || rules
+                    .insert(rule.id.as_str(), rule.default_configuration.level)
+                    .is_some()
             {
                 return Err("invalid or duplicate driver rule".into());
             }
         }
         for (index, row) in run.results.into_iter().enumerate() {
-            let item = row.normalize(&driver, &rules)
+            let item = row
+                .normalize(&driver, &rules)
                 .and_then(|(key, finding)| self.insert(key, finding));
             item.map_err(|err| format!("result {index}: {err}"))?;
         }
-        self.tools.insert(driver.name, (driver.version, driver.semantic_version));
+        self.tools
+            .insert(driver.name, (driver.version, driver.semantic_version));
         Ok(())
     }
 }
@@ -247,7 +278,9 @@ pub fn parse(bytes: &[u8]) -> Result<Snapshot, String> {
     }
     let mut snapshot = Snapshot::default();
     for (i, run) in log.runs.into_iter().enumerate() {
-        snapshot.add_run(run).map_err(|err| format!("run {i}: {err}"))?;
+        snapshot
+            .add_run(run)
+            .map_err(|err| format!("run {i}: {err}"))?;
     }
     Ok(snapshot)
 }

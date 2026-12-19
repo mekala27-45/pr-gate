@@ -1,0 +1,14 @@
+{
+  "fail_on": "warning",
+  "required_tools": [
+    "PipelineLint",
+    "PackageAudit"
+  ],
+  "overrides": [
+    {
+      "tool": "PipelineLint",
+      "rule_id": "pin-action",
+      "fail_on": "error"
+    }
+  ]
+}
