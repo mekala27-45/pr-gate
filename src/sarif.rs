@@ -24,7 +24,11 @@ pub fn to_sarif(report: &Report) -> Value {
     let mut results = Vec::new();
     for item in report.findings.iter().filter(|r| r.blocks) {
         let Some(head) = &item.after else { continue };
-        let id = format!("{}/{}", encode(&item.tool, false), encode(&item.rule_id, false));
+        let id = format!(
+            "{}/{}",
+            encode(&item.tool, false),
+            encode(&item.rule_id, false)
+        );
         let index = indexes.entry(id.clone()).or_insert_with(|| {
             let index = rules.len();
             rules.push(json!({"id":id,"shortDescription":{"text":format!("{} / {}", item.tool, item.rule_id)}}));

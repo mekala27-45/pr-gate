@@ -5,11 +5,11 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 const HELP: &str = "\
-pr-gate BASE HEAD [--config FILE] [--format json|sarif] [--out FILE]
+pr-gate BASE HEAD [--config FILE] [--format json|sarif|html] [--out FILE]
 
 BASE, HEAD     Trusted base scan and candidate SARIF 2.1.0 files. Use - for one stream.
 --config FILE  Read a trusted JSON policy. Default threshold is warning.
---format       Full review as JSON (default) or blocking findings as SARIF
+--format       Full review as JSON (default), HTML, or blocking findings as SARIF
 --out FILE     Create a new file instead of writing to stdout
 -h, --help     Print help
 -V, --version  Print version
@@ -23,7 +23,10 @@ fn read(path: &str, limit: u64) -> Result<Vec<u8>, String> {
         Box::new(File::open(path).map_err(|e| format!("{path:?}: {e}"))?)
     };
     let mut buf = Vec::new();
-    source.take(limit+1).read_to_end(&mut buf).map_err(|e| format!("{path:?}: {e}"))?;
+    source
+        .take(limit + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("{path:?}: {e}"))?;
     if buf.len() as u64 > limit {
         return Err(format!("{path:?} exceeds {limit} bytes"));
     }
@@ -31,9 +34,11 @@ fn read(path: &str, limit: u64) -> Result<Vec<u8>, String> {
 }
 
 fn run() -> Result<bool, String> {
-    let mut args = env::args_os().skip(1).map(|a| a.into_string().map_err(|_| "arguments must be UTF-8"));
+    let mut args = env::args_os()
+        .skip(1)
+        .map(|a| a.into_string().map_err(|_| "arguments must be UTF-8"));
     let mut files = Vec::new();
-    let (mut config,mut output,mut format) = (None,None,None);
+    let (mut config, mut output, mut format) = (None, None, None);
     while let Some(arg) = args.next() {
         let arg = arg?;
         let slot = match arg.as_str() {
@@ -42,7 +47,8 @@ fn run() -> Result<bool, String> {
                 return Ok(true);
             }
             "-V" | "--version" => {
-                writeln!(io::stdout(), "pr-gate {}", env!("CARGO_PKG_VERSION")).map_err(|e| e.to_string())?;
+                writeln!(io::stdout(), "pr-gate {}", env!("CARGO_PKG_VERSION"))
+                    .map_err(|e| e.to_string())?;
                 return Ok(true);
             }
             "--config" => &mut config,
@@ -57,38 +63,54 @@ fn run() -> Result<bool, String> {
         if slot.is_some() {
             return Err(format!("duplicate option {arg}"));
         }
-        let value = args.next().transpose()?.filter(|s| !s.is_empty() && !s.starts_with('-'))
+        let value = args
+            .next()
+            .transpose()?
+            .filter(|s| !s.is_empty() && !s.starts_with('-'))
             .ok_or_else(|| format!("missing value after {arg}"))?;
         *slot = Some(value);
     }
-    let [base,head] = files.as_slice() else { return Err(HELP.into()) };
+    let [base, head] = files.as_slice() else {
+        return Err(HELP.into());
+    };
     if base == "-" && head == "-" {
         return Err("only one report may come from stdin".into());
     }
     let format = format.as_deref().unwrap_or("json");
-    if !matches!(format,"json" | "sarif") {
-        return Err("expected --format json or sarif".into());
+    if !matches!(format, "json" | "sarif" | "html") {
+        return Err("expected --format json, sarif or html".into());
     }
     let policy = if let Some(path) = config {
-        let bytes = read(&path,65536)?;
+        let bytes = read(&path, 65536)?;
         let data = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
         serde_json::from_slice(data).map_err(|e| format!("config: {e}"))?
     } else {
         Policy::default()
     };
-    let load = |path:&str| parse(&read(path,32*1024*1024)?).map_err(|e| format!("{path:?}: {e}"));
+    let load =
+        |path: &str| parse(&read(path, 32 * 1024 * 1024)?).map_err(|e| format!("{path:?}: {e}"));
     let report = compare(&load(base)?, &load(head)?, &policy)?;
     let mut data = match format {
         "sarif" => serde_json::to_string_pretty(&to_sarif(&report)),
         _ => serde_json::to_string_pretty(&report),
-    }.map_err(|e| e.to_string())?;
-    data.push('\n');
+    }
+    .map_err(|e| e.to_string())?;
+    if format == "html" {
+        // Escaping '<' keeps arbitrary messages inside the inert JSON script.
+        data = include_str!("report.html").replace("__REVIEW_DATA__", &data.replace('<', "\\u003c"));
+    } else {
+        data.push('\n');
+    }
     if let Some(path) = output {
-        File::create_new(&path).and_then(|mut f| f.write_all(data.as_bytes()))
+        File::create_new(&path)
+            .and_then(|mut f| f.write_all(data.as_bytes()))
             .map_err(|e| format!("{path:?}: {e}"))?;
     } else {
         let mut stdout = io::stdout().lock();
-        stdout.write_all(data.as_bytes()).and_then(|()|stdout.flush()).map_err(|e|e.to_string())?;
+        stdout
+            .write_all(data.as_bytes())
+            .and_then(|()| stdout.flush())
+            .map_err(|e| e.to_string())?;
     }
     Ok(report.passed)
 }

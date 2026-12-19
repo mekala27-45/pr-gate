@@ -15,7 +15,8 @@ fn snapshot(head: bool) -> Snapshot {
                 }}],
                 "partialFingerprints":{"primaryLocationLineHash":format!("{i:08x}:1")}
             })
-        }).collect();
+        })
+        .collect();
     let report = json!({"version":"2.1.0","runs":[{
         "tool":{"driver":{"name":"lint"}},"results":rows
     }]});
@@ -23,15 +24,18 @@ fn snapshot(head: bool) -> Snapshot {
 }
 
 fn main() {
-    let (base,head) = (snapshot(false),snapshot(true));
+    let (base, head) = (snapshot(false), snapshot(true));
     let mut times = Vec::new();
     for _ in 0..5 {
-        let start=Instant::now();
-        let report=compare(&base,&head,&Policy::default()).unwrap();
+        let start = Instant::now();
+        let report = compare(&base, &head, &Policy::default()).unwrap();
         times.push(start.elapsed());
-        assert_eq!(report.summary.blockers,2500);
-        assert_eq!(report.summary.unchanged,22500);
+        assert_eq!(report.summary.blockers, 2500);
+        assert_eq!(report.summary.unchanged, 22500);
     }
     times.sort_unstable();
-    println!("BENCH 25000 pairs, 2500 escalations, median_ms={:.2}",times[2].as_secs_f64()*1000.0);
+    println!(
+        "BENCH 25000 pairs, 2500 escalations, median_ms={:.2}",
+        times[2].as_secs_f64() * 1000.0
+    );
 }

@@ -35,5 +35,22 @@ jobs:
       - name: Validate examples and reports against OASIS SARIF 2.1.0
         run: |
           python3 -m venv "$RUNNER_TEMP/verify"
-          "$RUNNER_TEMP/verify/bin/pip" install --only-binary=:all: jsonschema==4.25.1
+          "$RUNNER_TEMP/verify/bin/pip" install --only-binary=:all: jsonschema==4.25.1 ruff==0.14.10
           "$RUNNER_TEMP/verify/bin/python" verification/schema.py target/release/pr-gate reports
+      - name: Compare against a randomized reference implementation
+        run: python3 verification/oracle.py target/release/pr-gate
+      - name: Exercise the standalone review in Chrome
+        run: '"$RUNNER_TEMP/verify/bin/python" verification/report.py target/release/pr-gate reports'
+      - name: Capture the sample reports
+        run: |
+          echo BEGIN_PREVIEW
+          base64 -w 1500 reports/preview.png
+          echo END_PREVIEW
+          echo BEGIN_REPORT
+          cat reports/review.json
+          echo END_REPORT
+          echo BEGIN_SARIF
+          cat reports/blockers.sarif
+          echo END_SARIF
+      - name: Compare real Ruff output from two temporary revisions
+        run: '"$RUNNER_TEMP/verify/bin/python" verification/ruff_check.py target/release/pr-gate'
